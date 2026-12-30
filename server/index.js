@@ -8,22 +8,38 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = process.env.PORT || 5000;
+
+
+  
 let mongoClient;
+let mongoClientPromise;
 
 async function getEnquiriesCollection() {
-  if (!process.env.MONGODB_URI) {
+  const uri = process.env.MONGODB_URI;
+
+  if (!uri) {
     throw new Error('MONGODB_URI environment variable is missing');
   }
 
-  if (!mongoClient) {
-    mongoClient = new MongoClient(process.env.MONGODB_URI);
-    await mongoClient.connect();
+  if (!mongoClientPromise) {
+    mongoClient = new MongoClient(uri, {
+      serverSelectionTimeoutMS: 10000
+    });
+
+    mongoClientPromise = mongoClient.connect().catch((error) => {
+      mongoClient = null;
+      mongoClientPromise = null;
+      throw error;
+    });
   }
 
-  return mongoClient
+  const client = await mongoClientPromise;
+
+  return client
     .db('neon_marketplace')
     .collection('enquiries');
 }
+
 app.use(cors({
   origin: [
     'http://localhost:5173',

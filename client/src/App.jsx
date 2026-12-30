@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Search, Menu, ShoppingCart, UserRound, Globe2, ChevronDown, Heart, Scale, ArrowRight, ArrowUpRight, ShieldCheck, Truck, Package, Headphones, Sparkles, SlidersHorizontal, X, Upload, CheckCircle2, Mail, MapPin, Star, Factory, Ship, Languages, FileText, CircleHelp, Phone, Boxes, Leaf, Cpu, Stethoscope, Car, Shirt, Sofa, Hammer, Zap, Wheat, FlaskConical, BadgeCheck, Clock3, Send, Eye, TrendingUp, Bookmark, Building2 } from 'lucide-react';
 
-const API = 'http://localhost:5000/api';
+const API = 'https://neon-international-marketplace-api.vercel.app/api';
 const categories = ['Machinery, Tools & Industrial Equipment','Electronics & Electrical Equipment','Agriculture & Agricultural Commodities','Food, Fruits & Beverages','Medical, Healthcare & Pharmaceuticals','Automobiles & Automotive Components','Chemicals & Petrochemical Products','Metals, Minerals & Raw Materials','Textiles, Apparel & Garments','Furniture, Home & Interior Products','Construction & Building Materials','Packaging & Paper Products','Consumer Goods & General Merchandise','Renewable Energy & Power Equipment','Safety & Protective Equipment','Marine, Shipping & Logistics Equipment'];
 const productsSeed = [
  {id:1,name:'Industrial CNC Milling Machine',category:categories[0],price:18500,unit:'unit',origin:'Germany',supplier:'NordWerk Industrial GmbH',moq:'1 Unit',tag:'Featured',spec:'3-axis · 7.5 kW · 12,000 RPM',image:'https://images.unsplash.com/photo-1567789884554-0b844b597180?w=900',description:'Precision CNC milling equipment for industrial production lines.',stock:'Made to order'},

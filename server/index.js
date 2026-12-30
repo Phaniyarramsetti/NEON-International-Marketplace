@@ -1,4 +1,5 @@
 import express from 'express';
+import { MongoClient } from 'mongodb';
 import cors from 'cors';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,7 +8,28 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = process.env.PORT || 5000;
-app.use(cors({ origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173' }));
+let mongoClient;
+
+async function getEnquiriesCollection() {
+  if (!process.env.MONGODB_URI) {
+    throw new Error('MONGODB_URI environment variable is missing');
+  }
+
+  if (!mongoClient) {
+    mongoClient = new MongoClient(process.env.MONGODB_URI);
+    await mongoClient.connect();
+  }
+
+  return mongoClient
+    .db('neon_marketplace')
+    .collection('enquiries');
+}
+app.use(cors({
+  origin: [
+    'http://localhost:5173',
+    'https://neon-international-marketplace.vercel.app'
+  ]
+}));
 app.use(express.json({ limit: '2mb' }));
 const read = (file) => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'data', file), 'utf8')); } catch { return []; } };
 const write = (file, data) => fs.writeFileSync(path.join(__dirname, 'data', file), JSON.stringify(data, null, 2));
@@ -39,7 +61,68 @@ app.get('/api/health', (_req,res)=>res.json({status:'ok',service:'NEON marketpla
 app.get('/api/categories', (_req,res)=>res.json(categories));
 app.get('/api/products', (req,res)=>{let items=read('products.json');const {q,category,origin,sort}=req.query;if(q)items=items.filter(p=>`${p.name} ${p.category} ${p.supplier} ${p.origin}`.toLowerCase().includes(String(q).toLowerCase()));if(category)items=items.filter(p=>p.category===category);if(origin)items=items.filter(p=>p.origin===origin);if(sort==='price-asc')items.sort((a,b)=>a.price-b.price);if(sort==='price-desc')items.sort((a,b)=>b.price-a.price);res.json(items);});
 app.get('/api/products/:id',(req,res)=>{const p=read('products.json').find(x=>x.id===Number(req.params.id));p?res.json(p):res.status(404).json({error:'Product not found'});});
-app.post('/api/enquiries',(req,res)=>{const {name,email,product,quantity,destination}=req.body||{};if(!name||!email||!product||!quantity||!destination)return res.status(400).json({error:'Name, email, product, quantity and destination are required.'});const items=read('enquiries.json');const entry={id:Date.now(),name,email,company:req.body.company||'',product,quantity,destination,terms:req.body.terms||'FOB',message:req.body.message||'',status:'Received',createdAt:new Date().toISOString()};items.unshift(entry);write('enquiries.json',items);res.status(201).json(entry);});
-app.get('/api/enquiries',(req,res)=>{const email=String(req.query.email||'').toLowerCase();if(!email)return res.status(400).json({error:'Provide an email query to retrieve enquiries.'});res.json(read('enquiries.json').filter(e=>e.email.toLowerCase()===email));});
+app.post('/api/enquiries', async (req, res) => {
+  try {
+    const { name, email, product, quantity, destination } = req.body || {};
+
+    if (!name || !email || !product || !quantity || !destination) {
+      return res.status(400).json({
+        error: 'Name, email, product, quantity and destination are required.'
+      });
+    }
+
+    const collection = await getEnquiriesCollection();
+
+    const entry = {
+      name,
+      email: String(email).toLowerCase(),
+      company: req.body.company || '',
+      product,
+      quantity,
+      destination,
+      terms: req.body.terms || 'FOB',
+      message: req.body.message || '',
+      status: 'Received',
+      createdAt: new Date().toISOString()
+    };
+
+    const result = await collection.insertOne(entry);
+
+    res.status(201).json({
+      ...entry,
+      id: result.insertedId
+    });
+
+  } catch (error) {
+    console.error('Enquiry save error:', error);
+    res.status(500).json({ error: 'Failed to save enquiry.' });
+  }
+});
+app.get('/api/enquiries', async (req, res) => {
+  try {
+    const email = String(req.query.email || '').toLowerCase();
+
+    if (!email) {
+      return res.status(400).json({
+        error: 'Provide an email query to retrieve enquiries.'
+      });
+    }
+
+    const collection = await getEnquiriesCollection();
+
+    const enquiries = await collection
+      .find({ email })
+      .sort({ _id: -1 })
+      .toArray();
+
+    res.json(enquiries);
+
+  } catch (error) {
+    console.error('Enquiry retrieval error:', error);
+    res.status(500).json({
+      error: 'Failed to retrieve enquiries.'
+    });
+  }
+});
 app.post('/api/products',(req,res)=>{const {name,category,origin,supplier}=req.body||{};if(!name||!category||!origin||!supplier)return res.status(400).json({error:'Name, category, origin and supplier are required.'});const items=read('products.json');const entry={...req.body,id:Math.max(0,...items.map(p=>p.id))+1,tag:'New arrival'};items.push(entry);write('products.json',items);res.status(201).json(entry);});
 app.listen(PORT,()=>console.log(`NEON API running at http://localhost:${PORT}`));
